@@ -13,7 +13,7 @@ def main() -> None:
 
     provider = SimulatedProvider(config.provider)
 
-    transformer = LocalFluToNedTransformer(config.transform)
+    transformer = LocalFluToNedTransformer(config.local_transformer)
 
     validator = MeasurementValidator(config.validator)
 
