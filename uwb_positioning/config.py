@@ -174,6 +174,7 @@ class ArdupilotSitlAppConfig:
 @dataclass
 class SimulatorAppConfig:
     provider: SimulatorConfig
+    trilateration: TrilaterationConfig
     geographic_transformer: GeographicTransformConfig
     local_transformer: LocalTransformConfig
     validator: ValidationConfig
@@ -192,6 +193,7 @@ def load_ardupilot_sitl_config() -> ArdupilotSitlAppConfig:
 
 def load_simulator_config() -> SimulatorAppConfig:
     return SimulatorAppConfig(provider=SimulatorConfig(), 
+                              trilateration=TrilaterationConfig(),
                               geographic_transformer=GeographicTransformConfig(),
                               local_transformer=LocalTransformConfig(),
                               validator=ValidationConfig(), 

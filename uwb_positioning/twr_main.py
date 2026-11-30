@@ -3,9 +3,10 @@ import time
 from uwb_positioning.config import load_simulator_config
 
 #from uwb_positioning.providers.bitcraze_loco_twr.provider import BitcrazeLocoTwrProvider
-from uwb_positioning.providers.simulator.provider import SimulatedProvider
+from uwb_positioning.providers.simulator.range_provider import SimulatedRangeProvider
 
-from uwb_positioning.processing.coordinate_transform import NedToGeographicTransformer
+from uwb_positioning.processing.trilateration import TrilaterationSolver
+from uwb_positioning.processing.coordinate_transform import NedToGeographicTransformer, LocalFluToNedTransformer
 from uwb_positioning.processing.validation import MeasurementValidator
 
 from uwb_positioning.outputs.mavlink_connection import MavlinkConnection
@@ -16,8 +17,11 @@ def main() -> None:
 
     config = load_simulator_config()
 
-    provider = SimulatedProvider(config.provider)
+    provider = SimulatedRangeProvider(config.provider, config.trilateration)
 
+    trilateration = TrilaterationSolver(config.trilateration)
+
+    flu_to_ned = LocalFluToNedTransformer(config.local_transformer)
     ned_to_geographic = NedToGeographicTransformer(config.geographic_transformer)
 
     validator = MeasurementValidator(config.validator)
@@ -43,12 +47,19 @@ def main() -> None:
 
             raw_measurement = provider.get_measurement()
 
+            solved_measurement = trilateration.solve(raw_measurement)
+
+            if solved_measurement is None:
+                continue
+
+            transformed_ned_measurement = flu_to_ned.transform(solved_measurement)
+
             current_time = time.monotonic()
 
             # send one message per configured send period
             if current_time >= next_send_time:
 
-                validated_measurement = validator.validate(raw_measurement)
+                validated_measurement = validator.validate(transformed_ned_measurement)
 
                 if validated_measurement.valid:
                     transformed_geographic_measurement = ned_to_geographic.transform(validated_measurement)
