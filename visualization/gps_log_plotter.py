@@ -85,6 +85,13 @@ def main() -> None:
 
     df = pd.read_csv(args.filename)
 
+    # remove invalid gps measurements
+    df = pd.DataFrame(df[
+        (df["NSats"] > 0) &
+        df["Lat"].between(-90, 90) &
+        df["Lng"].between(-180, 180)
+        ].copy())
+
     if args.geo:
         plot_geo(df)
     else:
