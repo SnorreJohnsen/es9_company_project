@@ -7,6 +7,7 @@ python packages
 - `pytest`
 - `pymavlink`
 - `numpy`
+- `scipy`
 - `pandas`
 - `pyserial`
 
