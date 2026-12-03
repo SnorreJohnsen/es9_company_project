@@ -37,6 +37,8 @@ def parse_arguments() -> argparse.Namespace:
                         help="Recorded flight trajectory")
     parser.add_argument("--run", type=int, choices=(1, 2), default=1, 
                         help="Recording number (default: 1)")
+    parser.add_argument("--anchors", type=int, nargs="+", choices=tuple(ANCHORS), default=None,
+                        help="anchor_ids to use. fx --anchors 0 1 2 3 4 (default: all available anchors)")
     return parser.parse_args()
 
 def find_dataset(directory: str,
@@ -58,8 +60,15 @@ def main() -> None:
     args = parse_arguments()
     dataset = os.path.abspath(find_dataset(args.dataset_dir, args.flight_path, args.run))
 
+    # select anchors
+    anchor_ids = (tuple(args.anchors) if args.anchors is not None else None)
+    selected_anchors = (ANCHORS if anchor_ids is None
+                        else {anchor_id: ANCHORS[anchor_id] for anchor_id in anchor_ids}
+                        )
+
     config = load_simulator_config()
-    config.trilateration.anchors = ANCHORS.copy()
+
+    config.trilateration.anchors = selected_anchors.copy()
     (config.local_transformer.origin_x,
      config.local_transformer.origin_y,
      config.local_transformer.origin_z,
@@ -69,7 +78,7 @@ def main() -> None:
         setattr(config.validator, f"{axis}_min", -20.0)
         setattr(config.validator, f"{axis}_max", 20.0)
 
-    provider = TwrDatasetProvider(dataset)
+    provider = TwrDatasetProvider(dataset, anchor_ids=anchor_ids)
 
     trilateration = TrilaterationSolver(config.trilateration)
 
@@ -91,10 +100,10 @@ def main() -> None:
             print("No MAVLink connection, stopping replay.")
             return
 
-        origin = ANCHORS[args.origin_anchor]
+        origin = ANCHORS[0]
         print(f"Replaying {os.path.basename(dataset)}",
               f"flight log: {args.flight_path}",
-              f"origin=anchor {args.origin_anchor} {origin}",
+              f"origin = anchor 0 {origin}",
               )
         
         next_send_time = time.monotonic()
