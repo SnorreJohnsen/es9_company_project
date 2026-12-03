@@ -37,8 +37,6 @@ def parse_arguments() -> argparse.Namespace:
                         help="Recorded flight trajectory")
     parser.add_argument("--run", type=int, choices=(1, 2), default=1, 
                         help="Recording number (default: 1)")
-    parser.add_argument("--origin-anchor", type=int, choices=range(8), default=0, 
-                        help="Set which anchor should be used as origin")
     return parser.parse_args()
 
 def find_dataset(directory: str,
@@ -65,7 +63,7 @@ def main() -> None:
     (config.local_transformer.origin_x,
      config.local_transformer.origin_y,
      config.local_transformer.origin_z,
-     ) = ANCHORS[args.origin_anchor]
+     ) = ANCHORS[0]
 
     for axis in ("x", "y", "z"):
         setattr(config.validator, f"{axis}_min", -20.0)
