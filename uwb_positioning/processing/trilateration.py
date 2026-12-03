@@ -38,6 +38,7 @@ class TrilaterationSolver:
                    ]
 
         if len(samples) < self.config.minimum_anchors:
+            print(f"Number of anchors ({len(samples)}) below minimum_anchors to perform trilateration\n")
             return None
 
         anchors = np.asarray([sample[0] for sample in samples])
