@@ -22,7 +22,6 @@ dataset_local_transform_config = LocalTransformConfig(origin_x=ANCHORS[0][0],
                                                       origin_z=ANCHORS[0][2],
                                                       local_x_heading_deg=0.0,
                                                       )
-
 def parse_arduments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="GPS log plotter",
                                      description="Plots GPS CSV data from cubepilot log file",
@@ -36,6 +35,9 @@ def parse_arduments() -> argparse.Namespace:
     parser.add_argument("--geo",
                         action="store_true",
                         help="Plot in geographical coordinates",
+                        )
+    parser.add_argument("-n", "--num-measurements", type=int,
+                        help="Choose the number of measurements to be plotted",
                         )
     return parser.parse_args()
 
@@ -88,32 +90,65 @@ def extract_dataset_groundtruth(filename: str) -> list[PositionMeasurement]:
     
     return groundtruth_measurements
 
-def plot_ned(df: pd.DataFrame, groundtruth_filename: str | None = None) -> None:
+def translate_to_origin(measurements: list[PositionMeasurement],
+                        ) -> tuple[list[float], list[float], list[float]]:
+    if not measurements:
+        return [], [], []
+
+    origin = measurements[0]
+
+    north = [measurement.x - origin.x for measurement in measurements]
+    east = [measurement.y - origin.y for measurement in measurements]
+    down = [measurement.z - origin.z for measurement in measurements]
+
+    return north, east, down
+
+def plot_ned(df: pd.DataFrame, 
+             groundtruth_filename: str | None = None, 
+             num_measurements: int | None = None
+             ) -> None:
 
     geo_measurements = extract_geographic_measurements(df)
     ned_measurements = convert_geo_measurements_to_ned(geo_measurements)
 
-    plt.figure(figsize=(12, 7))
+    north, east, down = translate_to_origin(ned_measurements)
 
-    north = [measurement.x for measurement in ned_measurements]
-    east = [measurement.y for measurement in ned_measurements]
+    figure = plt.figure(figsize=(16, 7))
 
-    plt.plot(east, north, marker=".", markersize=3, label="GPS")
+    axes_2d = figure.add_subplot(2, 1, 1)
+    axes_3d = figure.add_subplot(2, 1, 2, projection="3d")
+
+    axes_2d.plot(east[:num_measurements], north[:num_measurements], marker=".", markersize=3, label="GPS/UWB")
+    axes_3d.plot(east[:num_measurements], north[:num_measurements], down[:num_measurements], marker=".", markersize=3, label="GPS/UWB")
 
     if groundtruth_filename is not None:
+
         groundtruth_measurements = extract_dataset_groundtruth(groundtruth_filename)
 
-        gt_north = [measurement.x for measurement in groundtruth_measurements]
-        gt_east = [measurement.y for measurement in groundtruth_measurements]
+        gt_north, gt_east, gt_down = translate_to_origin(groundtruth_measurements)
 
-        plt.plot(gt_east, gt_north, marker=".", markersize=3, label="Ground truth")
+        axes_2d.plot(gt_east[:num_measurements], gt_north[:num_measurements], marker=".", markersize=3, label="Ground truth")
+        axes_3d.plot(gt_east[:num_measurements], gt_north[:num_measurements], gt_down[:num_measurements], marker=".", markersize=3, label="Ground truth")
 
-    plt.xlabel("East [m]")
-    plt.ylabel("North [m]")
-    plt.title("CubePilot GPS trajectory (NED)")
-    plt.axis("equal")
-    plt.grid()
+    axes_2d.set_xlabel("East [m]")
+    axes_2d.set_ylabel("North [m]")
+    axes_2d.set_title("2D trajectory")
+    axes_2d.axis("equal")
+    axes_2d.grid()
+    axes_2d.legend()
+
+    axes_3d.set_xlabel("East [m]")
+    axes_3d.set_ylabel("North [m]")
+    axes_3d.set_zlabel("Down [m]")
+    axes_3d.set_title("3D trajectory")
+    axes_3d.grid()
+    axes_3d.legend()
+
+    figure.suptitle("CubePilot trajectory (NED)")
+
+    figure.tight_layout()
     plt.show()
+
 
 def plot_geo(df: pd.DataFrame) -> None:
 
@@ -143,7 +178,7 @@ def main() -> None:
     if args.geo:
         plot_geo(df)
     else:
-        plot_ned(df, args.dataset_groundtruth)
+        plot_ned(df, args.dataset_groundtruth, args.num_measurements)
 
 
 if __name__ == "__main__":
