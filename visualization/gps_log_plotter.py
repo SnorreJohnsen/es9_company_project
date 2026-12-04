@@ -1,4 +1,7 @@
 import argparse
+from pathlib import Path
+
+import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
@@ -26,8 +29,11 @@ def parse_arduments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="GPS log plotter",
                                      description="Plots GPS CSV data from cubepilot log file",
                                      )
-    parser.add_argument("filename",
+    parser.add_argument("filename", nargs="?",
                         help="Path to GPS CSV log file",
+                        )
+    parser.add_argument("-b", "--boxplot",
+                        help="Path to directory containing multiple csv files from flight runs"
                         )
     parser.add_argument("-g", "--dataset-groundtruth",
                         help="Path to dataset groundtruth csv file",
@@ -39,7 +45,15 @@ def parse_arduments() -> argparse.Namespace:
     parser.add_argument("-n", "--num-measurements", type=int,
                         help="Choose the number of measurements to be plotted",
                         )
-    return parser.parse_args()
+    args = parser.parse_args()
+
+    if args.filename is None and args.boxplot is None:
+        parser.error("Provider filename or --boxplot")
+
+    if args.boxplot is not None and args.dataset_groundtruth is None:
+        parser.error("--boxplot requires --dataset-groundtruth")
+
+    return args
 
 def extract_geographic_measurements(df: pd.DataFrame) -> list[GeographicMeasurement]:
 
@@ -102,6 +116,114 @@ def translate_to_origin(measurements: list[PositionMeasurement],
     down = [measurement.z - origin.z for measurement in measurements]
 
     return north, east, down
+
+def read_gps_log(filename: str) -> pd.DataFrame:
+    df = pd.read_csv(filename)
+
+    # remove invalid gps measurements
+    df = pd.DataFrame(df[
+        (df["NSats"] > 0) &
+        df["Lat"].between(-90, 90) &
+        df["Lng"].between(-180, 180)
+        ].copy())
+
+    return df
+
+def calculate_position_errors(measurements: list[PositionMeasurement],
+                              groundtruth_measurements: list[PositionMeasurement],
+                              ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    if not measurements or not groundtruth_measurements:
+        return None
+
+    north, east, down = translate_to_origin(measurements)
+    gt_north, gt_east, gt_down = translate_to_origin(groundtruth_measurements)
+
+    timestamps = np.array([measurement.timestamp_us for measurement in measurements], dtype=float)
+    gt_timestamps = np.array([measurement.timestamp_us for measurement in groundtruth_measurements], dtype=float)
+
+    # compare elapsed time for start of each measurements
+    timestamps -= timestamps[0]
+    gt_timestamps -= gt_timestamps[0]
+
+    # sort groundtruth by timestamp for interpolation
+    order = np.argsort(gt_timestamps)
+    gt_timestamps = gt_timestamps[order]
+    gt_north = np.array(gt_north)[order]
+    gt_east = np.array(gt_east)[order]
+    gt_down = np.array(gt_down)[order]
+
+    valid = (timestamps >= gt_timestamps[0]) & (timestamps <= gt_timestamps[-1]) # compare only measurements within groundtruth time interval
+
+    if not np.any(valid):
+        return None
+
+    interpolated_north = np.interp(timestamps[valid], gt_timestamps, gt_north)
+    interpolated_east = np.interp(timestamps[valid], gt_timestamps, gt_east)
+    interpolated_down = np.interp(timestamps[valid], gt_timestamps, gt_down)
+
+    north_error = np.array(north)[valid] - interpolated_north
+    east_error = np.array(east)[valid] - interpolated_east
+    down_error = np.array(down)[valid] - interpolated_down
+
+    horizontal_error = np.sqrt(north_error**2 + east_error**2)
+    vertical_error = np.abs(down_error)
+    total_error = np.sqrt(horizontal_error**2 + vertical_error**2)
+
+    return total_error, horizontal_error, vertical_error
+
+def plot_error_boxplots(directory: str, groundtruth_filename: str) -> None:
+    groundtruth_measurements = extract_dataset_groundtruth(groundtruth_filename)
+
+    labels: list[str] = []
+    total_errors: list[np.ndarray] = []
+    horizontal_errors: list[np.ndarray] = []
+    vertical_errors: list[np.ndarray] = []
+
+    for filename in sorted(Path(directory).glob("*.csv")):
+        df = read_gps_log(str(filename))
+
+        geo_measurements = extract_geographic_measurements(df)
+        ned_measurements = convert_geo_measurements_to_ned(geo_measurements)
+
+        errors = calculate_position_errors(ned_measurements, groundtruth_measurements)
+
+        if errors is None:
+            continue
+
+        total_error, horizontal_error, vertical_error = errors
+
+        total_error = total_error[np.isfinite(total_error)]
+        horizontal_error = horizontal_error[np.isfinite(horizontal_error)]
+        vertical_error = vertical_error[np.isfinite(vertical_error)]
+
+        labels.append(filename.stem)
+        total_errors.append(total_error)
+        horizontal_errors.append(horizontal_error)
+        vertical_errors.append(vertical_error)
+
+    if not total_errors:
+        return
+
+    fig_height = max(9.0, 0.45 * len(labels) + 7.0)
+    figure, axes = plt.subplots(3, 1, figsize=(max(9.0, 1.1 * len(labels)), fig_height), sharex=True)
+
+    boxplot_data = [total_errors, horizontal_errors, vertical_errors]
+    titles = ["Total 3D position error", "Horizontal position error", "Vertical position error"]
+    y_labels = ["3D error [m]", "Horizontal error [m]", "Vertical error [m]"]
+
+    for axis, arrays, title, y_label in zip(axes, boxplot_data, titles, y_labels):
+        axis.boxplot(arrays, tick_labels=labels, showfliers=True)
+
+        axis.set_ylabel(y_label)
+        axis.set_title(title)
+        axis.grid(True, axis="y", alpha=0.3)
+
+    axes[-1].tick_params(axis="x", labelrotation=35)
+    axes[-1].set_xlabel("Simulation")
+
+    figure.suptitle("Position error distributions by simulation")
+    figure.tight_layout()
+    plt.show()
 
 def plot_ned(df: pd.DataFrame, 
              groundtruth_filename: str | None = None, 
@@ -166,14 +288,12 @@ def plot_geo(df: pd.DataFrame) -> None:
 def main() -> None:
     args = parse_arduments()
 
-    df = pd.read_csv(args.filename)
+    if args.boxplot is not None:
+        plot_error_boxplots(args.boxplot, args.dataset_groundtruth)
+        return
 
-    # remove invalid gps measurements
-    df = pd.DataFrame(df[
-        (df["NSats"] > 0) &
-        df["Lat"].between(-90, 90) &
-        df["Lng"].between(-180, 180)
-        ].copy())
+    df = read_gps_log(args.filename)
+
 
     if args.geo:
         plot_geo(df)
