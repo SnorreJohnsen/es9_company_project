@@ -105,7 +105,7 @@ class TrilaterationConfig:
         6: (3.0, 6.0, 3.0),
         1: (0.0, 6.0, 3.0),
         })
-    minimum_anchors: int = 6
+    minimum_anchors: int = 4
     max_nfev: int = 60
 
     loss: str = "soft_l1"
