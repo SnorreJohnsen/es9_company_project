@@ -204,8 +204,8 @@ def plot_error_boxplots(directory: str, groundtruth_filename: str) -> None:
     if not total_errors:
         return
 
-    fig_height = max(9.0, 0.45 * len(labels) + 7.0)
-    figure, axes = plt.subplots(3, 1, figsize=(max(9.0, 1.1 * len(labels)), fig_height), sharex=True)
+    fig_height = max(13.0, 0.65 * len(labels) + 9.0)
+    figure, axes = plt.subplots(3, 1, figsize=(max(12.0, 1.1 * len(labels)), fig_height), sharex=True)
 
     boxplot_data = [total_errors, horizontal_errors, vertical_errors]
     titles = ["Total 3D position error", "Horizontal position error", "Vertical position error"]
@@ -214,14 +214,14 @@ def plot_error_boxplots(directory: str, groundtruth_filename: str) -> None:
     for axis, arrays, title, y_label in zip(axes, boxplot_data, titles, y_labels):
         axis.boxplot(arrays, tick_labels=labels, showfliers=True)
 
-        axis.set_ylabel(y_label)
-        axis.set_title(title)
+        axis.set_ylabel(y_label, fontsize=18)
+        axis.set_title(title, fontsize=28)
+        axis.tick_params(axis="both", labelsize=16)
         axis.grid(True, axis="y", alpha=0.3)
 
-    axes[-1].tick_params(axis="x", labelrotation=35)
-    axes[-1].set_xlabel("Simulation")
+    axes[-1].tick_params(axis="x", labelrotation=35, labelsize=16)
+    axes[-1].set_xlabel("Simulation", fontsize=18)
 
-    figure.suptitle("Position error distributions by simulation")
     figure.tight_layout()
     plt.show()
 
