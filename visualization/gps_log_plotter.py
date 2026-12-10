@@ -235,10 +235,9 @@ def plot_ned(df: pd.DataFrame,
 
     north, east, down = translate_to_origin(ned_measurements)
 
-    figure = plt.figure(figsize=(16, 7))
-
-    axes_2d = figure.add_subplot(2, 1, 1)
-    axes_3d = figure.add_subplot(2, 1, 2, projection="3d")
+    figure_2d, axes_2d = plt.subplots(figsize=(16, 7))
+    figure_3d = plt.figure(figsize=(16, 7))
+    axes_3d = figure_3d.add_subplot(1, 1, 1, projection="3d")
 
     axes_2d.plot(east[:num_measurements], north[:num_measurements], marker=".", markersize=3, label="GPS/UWB")
     axes_3d.plot(east[:num_measurements], north[:num_measurements], down[:num_measurements], marker=".", markersize=3, label="GPS/UWB")
@@ -252,23 +251,26 @@ def plot_ned(df: pd.DataFrame,
         axes_2d.plot(gt_east[:num_measurements], gt_north[:num_measurements], marker=".", markersize=3, label="Ground truth")
         axes_3d.plot(gt_east[:num_measurements], gt_north[:num_measurements], gt_down[:num_measurements], marker=".", markersize=3, label="Ground truth")
 
-    axes_2d.set_xlabel("East [m]", fontsize=16)
-    axes_2d.set_ylabel("North [m]", fontsize=16)
-    axes_2d.set_title("2D trajectory", fontsize=22)
+    axes_2d.set_xlabel("East [m]", fontsize=30, labelpad=20)
+    axes_2d.set_ylabel("North [m]", fontsize=30, labelpad=20)
+    axes_2d.set_title("CubePilot 2D trajectory", fontsize=40)
+    axes_2d.tick_params(axis="both", labelsize=24, pad=8)
     axes_2d.axis("equal")
     axes_2d.grid()
-    axes_2d.legend(fontsize=12)
+    axes_2d.legend(fontsize=26)
 
-    axes_3d.set_xlabel("East [m]", fontsize=16)
-    axes_3d.set_ylabel("North [m]", fontsize=16)
-    axes_3d.set_zlabel("Down [m]", fontsize=16)
-    axes_3d.set_title("3D trajectory", fontsize=22)
+    axes_3d.set_xlabel("East [m]", fontsize=30, labelpad=25)
+    axes_3d.set_ylabel("North [m]", fontsize=30, labelpad=25)
+    axes_3d.set_zlabel("Down [m]", fontsize=30, labelpad=25)
+    axes_3d.set_title("CubePilot 3D trajectory", fontsize=40)
+    axes_3d.tick_params(axis="both", labelsize=24, pad=8)
     axes_3d.grid()
-    axes_3d.legend(fontsize=12)
+    axes_3d.legend(fontsize=26)
 
-    figure.tight_layout()
+    figure_2d.tight_layout()
+    figure_3d.tight_layout()
+
     plt.show()
-
 
 def plot_geo(df: pd.DataFrame) -> None:
 
