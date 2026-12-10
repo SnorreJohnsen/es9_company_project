@@ -214,13 +214,13 @@ def plot_error_boxplots(directory: str, groundtruth_filename: str) -> None:
     for axis, arrays, title, y_label in zip(axes, boxplot_data, titles, y_labels):
         axis.boxplot(arrays, tick_labels=labels, showfliers=True)
 
-        axis.set_ylabel(y_label, fontsize=18)
+        axis.set_ylabel(y_label, fontsize=20)
         axis.set_title(title, fontsize=28)
         axis.tick_params(axis="both", labelsize=16)
         axis.grid(True, axis="y", alpha=0.3)
 
     axes[-1].tick_params(axis="x", labelrotation=35, labelsize=16)
-    axes[-1].set_xlabel("Simulation", fontsize=18)
+    axes[-1].set_xlabel("Anchors used in simulation run", fontsize=20)
 
     figure.tight_layout()
     plt.show()
@@ -252,21 +252,19 @@ def plot_ned(df: pd.DataFrame,
         axes_2d.plot(gt_east[:num_measurements], gt_north[:num_measurements], marker=".", markersize=3, label="Ground truth")
         axes_3d.plot(gt_east[:num_measurements], gt_north[:num_measurements], gt_down[:num_measurements], marker=".", markersize=3, label="Ground truth")
 
-    axes_2d.set_xlabel("East [m]")
-    axes_2d.set_ylabel("North [m]")
-    axes_2d.set_title("2D trajectory")
+    axes_2d.set_xlabel("East [m]", fontsize=16)
+    axes_2d.set_ylabel("North [m]", fontsize=16)
+    axes_2d.set_title("2D trajectory", fontsize=22)
     axes_2d.axis("equal")
     axes_2d.grid()
-    axes_2d.legend()
+    axes_2d.legend(fontsize=12)
 
-    axes_3d.set_xlabel("East [m]")
-    axes_3d.set_ylabel("North [m]")
-    axes_3d.set_zlabel("Down [m]")
-    axes_3d.set_title("3D trajectory")
+    axes_3d.set_xlabel("East [m]", fontsize=16)
+    axes_3d.set_ylabel("North [m]", fontsize=16)
+    axes_3d.set_zlabel("Down [m]", fontsize=16)
+    axes_3d.set_title("3D trajectory", fontsize=22)
     axes_3d.grid()
-    axes_3d.legend()
-
-    figure.suptitle("CubePilot trajectory (NED)")
+    axes_3d.legend(fontsize=12)
 
     figure.tight_layout()
     plt.show()
